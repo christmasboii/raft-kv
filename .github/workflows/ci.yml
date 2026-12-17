@@ -1,0 +1,22 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: vet and format
+        run: |
+          go vet ./...
+          test -z "$(gofmt -l .)"
+      - name: tests (race detector)
+        run: go test -race -count=1 ./...
+      - name: repeat raft tests to catch flakes
+        run: go test -race -count=3 ./raft/
+      - name: end-to-end smoke test (3 real processes)
+        run: ./scripts/smoke.sh
+      - name: benchmark
+        run: go test -run=^$ -bench=. -benchtime=3000x ./kv/ | tee bench.txt
